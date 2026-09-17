@@ -1,0 +1,85 @@
+# Architecture
+
+Pipeline flow: **ingest -> validate -> clean -> publish**.
+
+Source modules in `src/spikenaut_etl/` (entry point `cli.py`, `main()` exposed as
+the `spikenaut-etl` console script):
+
+| Module | Role |
+|--------|------|
+| `cli.py` | Argparse CLI: `validate`, `clean`, `report`, `build-v3` commands; `--input`, `--output`, `--reports`, `--only`, `--profile` flags |
+| `pipeline.py` | Source registry (`SOURCES`) and `run_all` orchestration |
+| `ingest.py` | Reads collector JSONL / published Vault `full_data` per `--profile` |
+| `schemas.py` | Declared output schemas (`pydantic`, `extra="forbid"`); exposes `OUTPUT_SCHEMA_VERSION` |
+| `validate.py` | Data-quality gates; `check_all`, `assert_publishable`, `ValidationError` — the pipeline writes output only after all gates pass |
+| `clean.py` | Cleaning step that writes into a dataset repo checkout |
+| `report.py` | Per-file data-quality profiles written to `reports/` |
+| `timestamps.py` | Timestamp parsing; real timestamps preserved, never fabricated |
+| `contracts.py` | `IngestProfile` (`auto` / `raw` / `published` / `live-columns`) and related contracts |
+| `v1.py`, `v2_parquet.py`, `v3_build.py` | Versioned builders; the v3 Parquet builder is the one consumer of `pyarrow` |
+| `system_telemetry.py` | `system_telemetry_v1` source handling |
+| `teacher_policy.py` | TBD (module exists; purpose not documented in README) |
+
+## The gates
+
+Each gate in `validate.py` maps to a defect that previously reached production:
+
+| Gate | Catches |
+|------|---------|
+| `payload_columns_remain` | every payload field dropped as dead, leaving only an index |
+| `distinct_rows` | 813,973 rows carrying one repeated payload |
+| `no_constant_columns` | fields that collapsed to a single value during cleaning |
+| `no_all_null_columns` | fields that vanished entirely |
+| `row_count_delta` | silent row loss |
+| `timestamps_not_fabricated` | perfectly uniform spacing — the signature of generated time |
+| `schema_matches` | undeclared columns appearing, declared columns disappearing |
+
+Structural rules:
+
+- **Schemas are declared** (`pydantic`, `extra="forbid"`). A missing required
+  field raises; an unexpected field raises. No `get(..., default)` anywhere in
+  the read path.
+- **Nothing is ever fabricated.** An unparseable timestamp is quarantined and
+  reported, never replaced with a synthesized value.
+- **Dead columns are measured, not hardcoded.** `find_dead_columns` recomputes
+  per run and `report_dead_column_drift` flags divergence from what was expected.
+- **Missing attribution is `None`, never `""`.** An empty string reads as a value.
+
+## Sources
+
+| Key | Input | Output | Notes |
+|-----|-------|--------|-------|
+| `neuromorphic_data` | `neuromorphic_data.jsonl` | `full_data/neuromorphic_data.jsonl` | GPU telemetry. The source carries no timestamp, so output is positional (`row_index`). |
+| `node_sync_harvest` | `node_sync_harvest.jsonl` | `full_data/node_sync_harvest.jsonl` | Mining telemetry. Three timestamp forms; real ones preserved, coin tags decomposed. |
+| `qubic_ticks_snn` | `qubic_ticks.jsonl` | `full_data/qubic_ticks_snn.jsonl` | Derived columns suffixed `_derived`. |
+| `ghost_market_log` | `ghost_market_log.jsonl` | `full_data/ghost_market_log.jsonl` | Already healthy; validated passthrough. |
+| `system_telemetry_v1` | `system_telemetry_v1.jsonl` / `.parquet`, or a `rmems/gaming-telemetry` checkout | `full_data/system_telemetry_v1.jsonl` | Game-agnostic hardware sensors. |
+
+## Timestamp handling
+
+`node_sync_harvest.jsonl` has three timestamp forms: plain datetimes with a space
+separator (parsed, preserved), datetimes with a UTC offset (parsed, preserved), and
+coin tags (`dynex:919876` -> `blockchain` + `block_height`; `qubic:204:46075040`
+-> `blockchain` + `chain_epoch` + `block_height`). A coin tag is an identifier, not
+a clock: those rows get `timestamp: null` rather than an invented datetime.
+
+## Vault paths for Spikenaut consumers
+
+ShipOfTheseus / `rmems/Spikenaut-SNN-Telemetry` checkouts have two GPU-shaped
+trees; they are not interchangeable:
+
+- `full_data/neuromorphic_data.jsonl` — published Clean GPU (`row_index` +
+  sensors, `gpu_clock_mhz`, no nested `telemetry`). Dataset / ETL re-validate
+  (`--profile auto` or `published`). **Not** LiveStimAdapter input.
+- `v3/state_telemetry/{train,validation,test}-00000.parquet` — full v3 state
+  schema; `sm_clock_mhz` is STATE_BACKFILL from v2 `gpu_clock_mhz`. This is the
+  **Spikenaut live-bank / LiveStimAdapter** path, projected to `LIVE_COLUMNS` =
+  `mem_util_pct`, `power_w`, `gpu_temp_c`, `sm_clock_mhz`, `mem_clock_mhz`.
+
+Do not copy `gpu_clock_mhz` to `sm_clock_mhz` at ingest time, and do not zero-fill
+missing live sensors. The v3 builder is the only place that mapping is recorded,
+and LiveStimAdapter reads the parquet projection.
+
+`system_telemetry_v1` (from `rmems/gaming-telemetry`) stays game-blind: title
+identity never becomes an axon or published training column, and a play session
+is never appended as a mining episode into `v3/state_telemetry`.
