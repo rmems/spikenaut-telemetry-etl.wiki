@@ -18,7 +18,7 @@ the `spikenaut-etl` console script):
 | `contracts.py` | `IngestProfile` (`auto` / `raw` / `published` / `live-columns`) and related contracts |
 | `v1.py`, `v2_parquet.py`, `v3_build.py` | Versioned builders; the v3 Parquet builder is the one consumer of `pyarrow` |
 | `system_telemetry.py` | `system_telemetry_v1` source handling |
-| `teacher_policy.py` | TBD (module exists; purpose not documented in README) |
+| `teacher_policy.py` | Deterministic teacher policy for the v3 action-proposal dataset: labels historical state windows with the action the deterministic safety filter would have wanted proposed, populating `action_proposals.teacher_action`. `propose()` is a pure, versioned function of the state window (`TEACHER_POLICY_VERSION = "1.0.0"`); rules key off the NVML throttle mask, never execute anything, and emit no label when core signals are absent. |
 
 ## The gates
 
@@ -26,11 +26,13 @@ Each gate in `validate.py` maps to a defect that previously reached production:
 
 | Gate | Catches |
 |------|---------|
+| `not_empty` | output with zero rows |
 | `payload_columns_remain` | every payload field dropped as dead, leaving only an index |
 | `distinct_rows` | 813,973 rows carrying one repeated payload |
 | `no_constant_columns` | fields that collapsed to a single value during cleaning |
 | `no_all_null_columns` | fields that vanished entirely |
 | `row_count_delta` | silent row loss |
+| `timestamps_ordered` | records running backwards in time (e.g. placeholder rows appended out of sequence; tolerance `max_backward_jump_seconds`) |
 | `timestamps_not_fabricated` | perfectly uniform spacing — the signature of generated time |
 | `schema_matches` | undeclared columns appearing, declared columns disappearing |
 

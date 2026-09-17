@@ -43,9 +43,23 @@ Reports are written to `reports/` by default (override with `--reports`).
 
 ## 5. Build the v3 Parquet tree
 
-TBD — the CLI accepts a `build-v3` command whose `--input` is the dataset repo
-checkout holding `full_data/`; the v3 Parquet builder is the one consumer of
-`pyarrow`. The full contract for `build-v3` is TBD.
+`build-v3` is implemented (`v3_build.py::build_v3`; needs the `v3` extra:
+`pyarrow` + `datasets`). It reads the *published v2 JSONL* in a dataset-repo
+checkout (not the raw backup) and writes the additive `v3/` Parquet tree;
+`--output` defaults to the same checkout as `--input`.
+
+```bash
+spikenaut-etl build-v3 --input ../Spikenaut-SNN-Telemetry
+```
+
+The builder produces, per split, the config trees
+`gpu_telemetry`, `qubic_signals`, `state_telemetry`, `action_proposals`,
+`safety_filter_log`, and `outcomes` (plus `encoding_params` from the train
+split and the `v2_parquet/` config conversions), then writes
+`v3/build_report.json` with the row counts, episode layout, embargo
+episodes, the v3 schema version, and the teacher policy version. Reports
+"build-v3 complete" only after the full tree is written; on failure it
+prints `build-v3 failed: <reason>`.
 
 ## Scoping options
 
