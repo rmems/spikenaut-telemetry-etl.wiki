@@ -1,5 +1,7 @@
 # spikenaut-telemetry-etl
 
+[![DeepWiki](https://deepwiki.com/badge.svg)](https://app.devin.ai/org/your-organization-d33af45a/wiki/rmems/spikenaut-telemetry-etl?branch=main)
+
 Cleaning and validation pipeline for Spikenaut SNN telemetry. It sits between the
 Rust collectors in `rmems/Theseus-Quarry` (which produce raw JSONL, schema v1) and
 the Hugging Face dataset `rmems/Spikenaut-SNN-Telemetry` (the published artifact
