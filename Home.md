@@ -1,5 +1,7 @@
 # spikenaut-telemetry-etl
 
+![spikenaut-telemetry-etl banner](images/banner.jpg)
+
 [![DeepWiki](https://deepwiki.com/badge.svg)](https://app.devin.ai/org/your-organization-d33af45a/wiki/rmems/spikenaut-telemetry-etl?branch=main)
 
 Cleaning and validation pipeline for Spikenaut SNN telemetry. It sits between the
@@ -36,4 +38,9 @@ shipped defects, and the pipeline writes output only after all gates pass.
 - [Home](Home)
 - [Getting Started](Getting-Started)
 - [Architecture](Architecture)
+- [Forecasting Research](Forecasting-Research): `audit-v3` and `prepare-anticipation`
 - [Glossary](Glossary)
+
+---
+
+*Refreshed by Wiki Keeper (Grok Bot) against main @ `1c4bbb2` (2026-10-15).*

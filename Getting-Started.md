@@ -1,6 +1,6 @@
 # Getting Started
 
-Prerequisites: Python 3.10+.
+Prerequisites: Python 3.14+ (`requires-python = ">=3.14"`; CI runs 3.14 only, and ruff/mypy target 3.14).
 
 ## 1. Install
 
@@ -73,7 +73,29 @@ prints `build-v3 failed: <reason>`.
   LIVE_COLUMNS JSONL (with `--only neuromorphic_data`); Parquet is not
   discovered in this mode.
 
-## 6. Run the test suite
+## 6. Audit the historical v3 tree
+
+```bash
+spikenaut-etl audit-v3 --input ../Spikenaut-SNN-Telemetry --output artifacts/v3-audit
+```
+
+Reads the v3 state/outcome/action shards without changing them and writes the
+forecast-eligible view plus its evidence into `--output` (which must not overlap
+the source tree). Needs the `v3` extra. Prints
+`audit-v3 complete: v3-forecast-eligible-v1; <split>=<eligible>/<source> ...`.
+
+## 7. Prepare an anticipation campaign
+
+```bash
+spikenaut-etl prepare-anticipation --input campaign.json --output artifacts/prepared
+```
+
+Consumes a preassigned campaign JSON of completed gaming-telemetry sessions and
+writes `prepared.json` only when every assigned session meets the campaign's
+`min_examples_per_session`. Needs the `v3` extra. Details are on
+[Forecasting Research](Forecasting-Research).
+
+## 8. Run the test suite
 
 ```bash
 pytest
@@ -84,3 +106,9 @@ production and asserts the pipeline rejects it. The corrupt fixtures under
 `tests/fixtures/corrupt/` are byte-faithful reproductions of what shipped.
 Real fixtures are seeded random samples, regenerable with
 `python tools/make_fixtures.py --source ~/spikenaut-data-backup/2026-08-03`.
+
+## Agent and review setup
+
+`AGENTS.md` is the guide for coding agents (layout, Python 3.14 toolchain, the CI commands). `.agents/setup` is the Amp orb setup script, `.coderabbit.yaml` configures CodeRabbit reviews, and `.deepsource.toml` enables the DeepSource Python and secrets analyzers.
+
+Sources: [pyproject.toml](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/pyproject.toml), [.github/workflows/validate.yml](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/.github/workflows/validate.yml), [AGENTS.md](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/AGENTS.md), [src/spikenaut_etl/cli.py](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/src/spikenaut_etl/cli.py)

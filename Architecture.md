@@ -1,13 +1,33 @@
 # Architecture
 
-Pipeline flow: **ingest -> validate -> clean -> publish**.
+Pipeline flow: **ingest -> validate -> clean -> publish**. Two research operations
+(`audit-v3` and `prepare-anticipation`) sit beside it and write their own audited
+artifacts; see [Forecasting Research](Forecasting-Research).
+
+```mermaid
+flowchart LR
+    RAW["Collector JSONL<br/>(Theseus-Quarry, gaming-telemetry)"] --> ING[ingest.py]
+    ING --> VAL{"validate.py gates"}
+    VAL -- all pass --> CLN["clean.py<br/>writes full_data/"]
+    VAL -- any fail --> STOP["exit 1, nothing written"]
+    CLN --> DS[("Spikenaut-SNN-Telemetry<br/>checkout")]
+    DS --> B3["build-v3<br/>v3_build.py"]
+    B3 --> V3[("v3/ Parquet tree")]
+    V3 --> AUD["audit-v3<br/>audit_v3.py"]
+    AUD --> VIEW["v3-forecast-eligible-v1 view<br/>+ exclusions.parquet"]
+    GT["Completed gaming-telemetry<br/>sessions + campaign JSON"] --> ANT["prepare-anticipation<br/>anticipation.py"]
+    ANT --> PREP["prepared.json<br/>+ quality-report.json"]
+```
+
+The diagram follows `cli.py`: `clean` writes only after every gate passes, and
+`audit-v3` / `prepare-anticipation` write through `artifacts.py`.
 
 Source modules in `src/spikenaut_etl/` (entry point `cli.py`, `main()` exposed as
 the `spikenaut-etl` console script):
 
 | Module | Role |
 |--------|------|
-| `cli.py` | Argparse CLI: `validate`, `clean`, `report`, `build-v3` commands; `--input`, `--output`, `--reports`, `--only`, `--profile` flags |
+| `cli.py` | Argparse CLI: `validate`, `clean`, `report`, `build-v3`, `audit-v3`, `prepare-anticipation` commands; `--input`, `--output`, `--reports`, `--only`, `--profile` flags. `--output` is required for `clean`, `audit-v3` and `prepare-anticipation`. |
 | `pipeline.py` | Source registry (`SOURCES`) and `run_all` orchestration |
 | `ingest.py` | Reads collector JSONL / published Vault `full_data` per `--profile` |
 | `schemas.py` | Declared output schemas (`pydantic`, `extra="forbid"`); exposes `OUTPUT_SCHEMA_VERSION` |
@@ -16,7 +36,10 @@ the `spikenaut-etl` console script):
 | `report.py` | Per-file data-quality profiles written to `reports/` |
 | `timestamps.py` | Timestamp parsing; real timestamps preserved, never fabricated |
 | `contracts.py` | `IngestProfile` (`auto` / `raw` / `published` / `live-columns`) and related contracts |
-| `v1.py`, `v2_parquet.py`, `v3_build.py` | Versioned builders; the v3 Parquet builder is the one consumer of `pyarrow` |
+| `v1.py`, `v2_parquet.py`, `v3_build.py` | Versioned builders. `pyarrow` (the `v3` extra) is used by the v3 builder and by `audit_v3.py`, `anticipation.py` and `artifacts.py`; `validate` / `clean` stay pyarrow-free |
+| `audit_v3.py` | Read-only, fail-closed audit of historical v3 shards; writes the additive `v3-forecast-eligible-v1` view, `exclusions.parquet`, `audit-report.json` and `manifest.json` (`AUDIT_VERSION = "1.0.0"`) |
+| `anticipation.py` | Prepares completed gaming-telemetry sessions from a preassigned campaign into causal 100 ms frames and examples (`anticipation-prepared-v1`); writes `prepared.json`, `quality-report.json`, `manifest.json` |
+| `artifacts.py` | Exclusive artifact staging: locks the output directory (`flock`), pins it by device/inode, refuses symlinks, and stages each file before publishing so a swapped directory aborts the run |
 | `system_telemetry.py` | `system_telemetry_v1` source handling |
 | `teacher_policy.py` | Deterministic teacher policy for the v3 action-proposal dataset: labels historical state windows with the action the deterministic safety filter would have wanted proposed, populating `action_proposals.teacher_action`. `propose()` is a pure, versioned function of the state window (`TEACHER_POLICY_VERSION = "1.0.0"`); rules key off the NVML throttle mask, never execute anything, and emit no label when core signals are absent. |
 
@@ -85,3 +108,5 @@ and LiveStimAdapter reads the parquet projection.
 `system_telemetry_v1` (from `rmems/gaming-telemetry`) stays game-blind: title
 identity never becomes an axon or published training column, and a play session
 is never appended as a mining episode into `v3/state_telemetry`.
+
+Sources: [src/spikenaut_etl/cli.py](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/src/spikenaut_etl/cli.py), [src/spikenaut_etl/audit_v3.py](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/src/spikenaut_etl/audit_v3.py), [src/spikenaut_etl/anticipation.py](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/src/spikenaut_etl/anticipation.py), [src/spikenaut_etl/artifacts.py](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/src/spikenaut_etl/artifacts.py)
