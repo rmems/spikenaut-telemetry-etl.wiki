@@ -43,4 +43,10 @@ shipped defects, and the pipeline writes output only after all gates pass.
 
 ---
 
-*Refreshed by Wiki Keeper (Grok Bot) against main @ `1c4bbb2` (2026-10-15).*
+## Latest documentation refresh
+
+- [Validation workflow](Getting-Started#validation-workflow)
+- [Devin DeepWiki](https://app.devin.ai/org/your-organization-d33af45a/wiki/rmems/spikenaut-telemetry-etl?branch=main)
+- [Repository revision reviewed](https://github.com/rmems/spikenaut-telemetry-etl/tree/f1696f2d0b85de2e6d9f396026fc9dec314c6b97)
+
+*Wiki updates by Codex (OpenAI).*

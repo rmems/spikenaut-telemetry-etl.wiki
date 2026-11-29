@@ -112,3 +112,9 @@ Real fixtures are seeded random samples, regenerable with
 `AGENTS.md` is the guide for coding agents (layout, Python 3.14 toolchain, the CI commands). `.agents/setup` is the Amp orb setup script, `.coderabbit.yaml` configures CodeRabbit reviews, and `.deepsource.toml` enables the DeepSource Python and secrets analyzers.
 
 Sources: [pyproject.toml](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/pyproject.toml), [.github/workflows/validate.yml](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/.github/workflows/validate.yml), [AGENTS.md](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/AGENTS.md), [src/spikenaut_etl/cli.py](https://github.com/rmems/spikenaut-telemetry-etl/blob/1c4bbb2d8ffcabaff04985b52bf7ef96024c8653/src/spikenaut_etl/cli.py)
+
+## Validation workflow
+
+The current validation workflow runs Python 3.14 via `actions/setup-python` v7.1.0. CI installs the package, checks lint and types, runs tests, and tests both acceptance of valid telemetry and rejection of a corrupt fixture. The workflow is the reference for the documented validation environment.
+
+[.github/workflows/validate.yml](https://github.com/rmems/spikenaut-telemetry-etl/blob/f1696f2d0b85de2e6d9f396026fc9dec314c6b97/.github/workflows/validate.yml)
