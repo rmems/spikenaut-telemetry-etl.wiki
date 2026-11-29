@@ -1,6 +1,8 @@
 # spikenaut-telemetry-etl
 
-![spikenaut-telemetry-etl banner](images/banner.jpg)
+![Several hardware sensor streams merge across tidy stages into ordered data columns and a compact archive](assets/wiki-cover.png)
+
+*Wiki cover illustration by Codex (OpenAI).*
 
 [![DeepWiki](https://deepwiki.com/badge.svg)](https://app.devin.ai/org/your-organization-d33af45a/wiki/rmems/spikenaut-telemetry-etl?branch=main)
 
